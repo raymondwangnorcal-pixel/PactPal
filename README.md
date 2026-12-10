@@ -42,16 +42,34 @@ Other states need no URL: press Send with no name (validation), press Cancel or 
 
 ## Connect Supabase
 
+Our team project is already set up: the migration is applied and its access rules are tested (see below). To point a copy of the app at it, put the project URL and **publishable key** (Supabase → Project Settings → API Keys) in `.env.local`, using `.env.example` as the template. Never use the secret or `service_role` key: anything starting with `NEXT_PUBLIC_` is sent to the browser.
+
+To set up a fresh project instead:
+
 1. Create a free Supabase project (no billing needed).
-2. In **SQL Editor**, run `supabase/migrations/0001_create_pact.sql`. It creates the tables, the row-level security rules and the `create_pact` function.
+2. In **SQL Editor**, run `supabase/migrations/0001_create_pact.sql`. It creates the tables, the access grants, the row-level security rules and the `create_pact` function.
 3. In **Authentication → Users → Add user**, create `jamie@pactpal.test` and `alex@pactpal.test` with "Auto confirm user" ticked.
 4. In **SQL Editor**, run `supabase/seed.sql`. It gives both users the Figma profiles and makes them partners.
-5. Copy `.env.example` to `.env.local` and fill in the URL and anon key from **Project Settings → API**.
-6. `npm run dev`, open `/pacts/new`, and sign in as Jamie.
+5. Fill in `.env.local` as above, run `npm run dev`, open `/pacts/new`, and sign in as Jamie.
+
+### Who can see and change what
+
+Signed-out visitors can't read or write anything. Signed-in users can only do what the app needs, and row-level security limits them to their own rows:
+
+| Table | Signed-in users can | Limited to |
+| --- | --- | --- |
+| `profiles` | read, create, update | their own profile; they can also read their partner's |
+| `partnerships` | read | rows they are part of |
+| `pacts` | read, create (through `create_pact`) | Pacts they created or are the partner on |
+| `pact_milestones`, `pact_breaks` | read, add | Pacts they can see; only the creator can add |
+
+Nobody can edit or delete a Pact yet; the accept and decline flow will need an update rule for the partner.
+
+These rules were checked against the live database as three test users (Jamie, Jamie's partner Alex, and a stranger) plus a signed-out visitor, inside a transaction that was rolled back afterwards. 18 of 18 checks passed: Jamie can create Pacts of all three kinds with their milestones and breaks; bad input (a milestone after the end, a non-partner, a past start date, a 41-character name) is rejected and nothing is half-saved; nobody can create a Pact as someone else or edit one; Alex sees only the Pact Alex is in and can't add to it; the stranger sees nothing; and signed-out requests are refused.
 
 ### Deploy to Vercel
 
-Import the GitHub repo into Vercel, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under **Settings → Environment Variables**, and deploy. Before submitting, open the preview link in a signed-out browser and check that it still loads and saves.
+Import the GitHub repo into Vercel, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under **Settings → Environment Variables**, and deploy. Before submitting, open the preview link in a signed-out browser and check that it still loads and saves.
 
 ## How Create a Pact works
 
@@ -127,7 +145,7 @@ These were decided while building, without the team's input. Each needs a yes, o
 
 ### Not yet tested
 
-1. ⚠️ **The Supabase path has not been run against a real project.** We had no project or keys while building, so the SQL, the row-level security rules, sign-in and `create_pact` are untested. Demo mode was tested in a browser end to end. Follow [Connect Supabase](#connect-supabase) and try one Pact for each partner option before relying on it.
+1. ⚠️ **The app has not yet been clicked through while signed in to Supabase.** The database side is tested (the migration is applied and 18 access checks pass, see [Who can see and change what](#who-can-see-and-change-what)), and demo mode was tested in a browser end to end. Still to do: sign in as Jamie on the real project and send one Pact for each partner option.
 
 ### Stack and submission
 
@@ -161,7 +179,7 @@ These were decided while building, without the team's input. Each needs a yes, o
 23. **With no current partner, the form starts on "Find a new partner"** and shows a short note instead of the Alex Chen row.
 24. **Errors appear only after the first Send**, then update as you type, so nobody sees red before they've tried.
 25. **The Send button changes with the partner option**: "Send Pact to Alex", "Find my partner" or "Create invite". The Figma frame only shows the first.
-26. **The sent confirmation is new** (there is no Figma frame): it explains what happens next and offers Go to Home, Message Alex and Create another Pact.
+26. ⚠️ **After Send, the app shows a "Sent" confirmation instead of opening Chat.** The main Figma frame's FEEDBACK note says you land in Chat with the Pact marked "Pending", but Chat isn't built yet, so the confirmation explains what happens next and offers Go to Home, Message Alex and Create another Pact. It now has its own Figma frame ("Create a Pact - Sent"). Pick one and update the other.
 27. **"Discard this Pact?" highlights Keep editing** as the safe default, and Discard is the outlined button. The wording comes from the Cancel annotation.
 28. **Sending gives up after 15 seconds** and shows the failure banner.
 29. **Check-in and pressure descriptions come from the Profile annotations**: Daily at 6 PM, Weekly on Sundays at 6 PM, 15 minutes before sessions; Gentle is a nudge with no follow-up, Supportive adds encouragement, Firm adds one follow-up after a missed check-in.

@@ -31,8 +31,9 @@ function sendNote(state, context) {
     const first = context.currentPartner.displayName.split(' ')[0];
     return `${first} gets a request to accept. The Pact starts once you both confirm.`;
   }
-  if (state.partnerMode === 'match') return 'The Pact starts once you and your match both confirm.';
-  return 'Your friend gets a link to join. The Pact starts once you both confirm.';
+  // Wording from the Figma STATE note on "Confirmation Note".
+  if (state.partnerMode === 'match') return 'We’ll match you within 48 hours.';
+  return 'Your friend joins once they accept the invite.';
 }
 
 export default function PactForm({ api, context, today, onDirtyChange, onSent }) {

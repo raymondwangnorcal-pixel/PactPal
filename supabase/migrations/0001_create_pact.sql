@@ -3,8 +3,6 @@
 -- Safe to run once on an empty project. Sections marked SHARED need sign-off
 -- from the owners of Home, Check In, Chat and Profile.
 
-create extension if not exists pgcrypto;
-
 -- ---------------------------------------------------------------- types
 create type study_format   as enum ('in_person', 'virtual', 'either');
 create type location_type  as enum ('in_person', 'virtual');
@@ -85,7 +83,27 @@ create table public.pact_breaks (
   check (end_date >= start_date)
 );
 
+-- Foreign-key columns used by joins and the policies below.
+create index partnerships_partner_idx   on public.partnerships (partner_id);
+create index pact_milestones_pact_idx   on public.pact_milestones (pact_id);
+create index pact_breaks_pact_idx       on public.pact_breaks (pact_id);
+
+-- ---------------------------------------------------------------- Data API access
+-- Supabase may grant every new table to anon and authenticated by default.
+-- Start from nothing and grant only what the app uses. Signed-out visitors
+-- (anon) get no access at all; signed-in users still pass through RLS.
+revoke all on public.profiles, public.partnerships, public.pacts,
+              public.pact_milestones, public.pact_breaks
+  from anon, authenticated;
+
+grant select, insert, update on public.profiles        to authenticated;
+grant select                 on public.partnerships    to authenticated;
+grant select, insert         on public.pacts           to authenticated;
+grant select, insert         on public.pact_milestones to authenticated;
+grant select, insert         on public.pact_breaks     to authenticated;
+
 -- ---------------------------------------------------------------- row-level security
+-- (select auth.uid()) is evaluated once per query instead of once per row.
 alter table public.profiles        enable row level security;
 alter table public.partnerships    enable row level security;
 alter table public.pacts           enable row level security;
@@ -93,34 +111,38 @@ alter table public.pact_milestones enable row level security;
 alter table public.pact_breaks     enable row level security;
 
 -- Profiles: you can read your own and your partners'; you can only write your own.
-create policy "read own or partner profile" on public.profiles for select
+create policy "read own or partner profile" on public.profiles for select to authenticated
   using (
-    id = auth.uid()
-    or exists (select 1 from public.partnerships p where p.user_id = auth.uid() and p.partner_id = profiles.id)
+    id = (select auth.uid())
+    or exists (select 1 from public.partnerships p where p.user_id = (select auth.uid()) and p.partner_id = profiles.id)
   );
-create policy "insert own profile" on public.profiles for insert with check (id = auth.uid());
-create policy "update own profile" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+create policy "insert own profile" on public.profiles for insert to authenticated
+  with check (id = (select auth.uid()));
+create policy "update own profile" on public.profiles for update to authenticated
+  using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
-create policy "read own partnerships" on public.partnerships for select
-  using (user_id = auth.uid() or partner_id = auth.uid());
+create policy "read own partnerships" on public.partnerships for select to authenticated
+  using (user_id = (select auth.uid()) or partner_id = (select auth.uid()));
 
 -- Pacts: both people in a Pact can read it; only the creator can create it.
 -- (Accepting or declining a Pact needs an update policy for the partner;
 -- that belongs to whoever builds the accept flow.)
-create policy "read my pacts" on public.pacts for select
-  using (creator_id = auth.uid() or partner_id = auth.uid());
-create policy "create my pacts" on public.pacts for insert
-  with check (creator_id = auth.uid());
+create policy "read my pacts" on public.pacts for select to authenticated
+  using (creator_id = (select auth.uid()) or partner_id = (select auth.uid()));
+create policy "create my pacts" on public.pacts for insert to authenticated
+  with check (creator_id = (select auth.uid()));
 
-create policy "read milestones of my pacts" on public.pact_milestones for select
-  using (exists (select 1 from public.pacts p where p.id = pact_id and (p.creator_id = auth.uid() or p.partner_id = auth.uid())));
-create policy "add milestones to pacts I created" on public.pact_milestones for insert
-  with check (exists (select 1 from public.pacts p where p.id = pact_id and p.creator_id = auth.uid()));
+create policy "read milestones of my pacts" on public.pact_milestones for select to authenticated
+  using (exists (select 1 from public.pacts p where p.id = pact_id
+                 and (p.creator_id = (select auth.uid()) or p.partner_id = (select auth.uid()))));
+create policy "add milestones to pacts I created" on public.pact_milestones for insert to authenticated
+  with check (exists (select 1 from public.pacts p where p.id = pact_id and p.creator_id = (select auth.uid())));
 
-create policy "read breaks of my pacts" on public.pact_breaks for select
-  using (exists (select 1 from public.pacts p where p.id = pact_id and (p.creator_id = auth.uid() or p.partner_id = auth.uid())));
-create policy "add breaks to pacts I created" on public.pact_breaks for insert
-  with check (exists (select 1 from public.pacts p where p.id = pact_id and p.creator_id = auth.uid()));
+create policy "read breaks of my pacts" on public.pact_breaks for select to authenticated
+  using (exists (select 1 from public.pacts p where p.id = pact_id
+                 and (p.creator_id = (select auth.uid()) or p.partner_id = (select auth.uid()))));
+create policy "add breaks to pacts I created" on public.pact_breaks for insert to authenticated
+  with check (exists (select 1 from public.pacts p where p.id = pact_id and p.creator_id = (select auth.uid())));
 
 -- ---------------------------------------------------------------- create_pact
 -- Called by the Create a Pact screen. Runs as the signed-in user (security
@@ -131,13 +153,13 @@ create or replace function public.create_pact(p jsonb)
 returns uuid
 language plpgsql
 security invoker
-set search_path = public
+set search_path = ''
 as $$
 declare
-  me          uuid := auth.uid();
-  mode        partner_mode := (p ->> 'partner_mode')::partner_mode;
+  me          uuid := (select auth.uid());
+  mode        public.partner_mode := (p ->> 'partner_mode')::public.partner_mode;
   partner     uuid;
-  new_status  pact_status;
+  new_status  public.pact_status;
   start_d     date := (p ->> 'start_date')::date;
   weeks       smallint := (p ->> 'length_weeks')::smallint;
   end_d       date;
@@ -158,7 +180,7 @@ begin
 
   if mode = 'current' then
     partner := (p ->> 'partner_id')::uuid;
-    if not exists (select 1 from partnerships where user_id = me and partner_id = partner) then
+    if not exists (select 1 from public.partnerships where user_id = me and partner_id = partner) then
       raise exception 'That person is not your current partner.';
     end if;
     new_status := 'pending';
@@ -168,7 +190,7 @@ begin
     new_status := 'invited';
   end if;
 
-  insert into pacts (
+  insert into public.pacts (
     creator_id, partner_id, partner_mode, invite_contact, invite_token, status,
     name, goal_type, start_date, length_weeks, sessions_per_week, times,
     location_type, location_text, checkin_freq, pressure
@@ -179,9 +201,9 @@ begin
     new_status,
     trim(p ->> 'name'), trim(p ->> 'goal_type'), start_d, weeks,
     (p ->> 'sessions_per_week')::smallint, p -> 'times',
-    (p ->> 'location_type')::location_type,
+    (p ->> 'location_type')::public.location_type,
     case when p ->> 'location_type' = 'in_person' then nullif(trim(p ->> 'location_text'), '') end,
-    (p ->> 'checkin_freq')::checkin_freq, (p ->> 'pressure')::pressure_level
+    (p ->> 'checkin_freq')::public.checkin_freq, (p ->> 'pressure')::public.pressure_level
   )
   returning id into new_id;
 
@@ -189,7 +211,7 @@ begin
     if (m ->> 'week')::int > weeks then
       raise exception 'A milestone falls after the Pact ends.';
     end if;
-    insert into pact_milestones (pact_id, week, title)
+    insert into public.pact_milestones (pact_id, week, title)
     values (new_id, (m ->> 'week')::smallint, trim(m ->> 'title'));
   end loop;
 
@@ -197,7 +219,7 @@ begin
     if (b ->> 'start_date')::date < start_d or (b ->> 'end_date')::date > end_d then
       raise exception 'A planned break falls outside the Pact''s dates.';
     end if;
-    insert into pact_breaks (pact_id, start_date, end_date)
+    insert into public.pact_breaks (pact_id, start_date, end_date)
     values (new_id, (b ->> 'start_date')::date, (b ->> 'end_date')::date);
   end loop;
 
@@ -205,4 +227,6 @@ begin
 end;
 $$;
 
+-- New functions are executable by PUBLIC (including anon) by default.
+revoke execute on function public.create_pact(jsonb) from public, anon;
 grant execute on function public.create_pact(jsonb) to authenticated;
