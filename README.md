@@ -42,13 +42,13 @@ Other states need no URL: press Send with no name (validation), press Cancel or 
 
 ## Connect Supabase
 
-Our team project is already set up: the migration is applied and its access rules are tested (see below). To point a copy of the app at it, put the project URL and **publishable key** (Supabase → Project Settings → API Keys) in `.env.local`, using `.env.example` as the template. Never use the secret or `service_role` key: anything starting with `NEXT_PUBLIC_` is sent to the browser.
+Our team project is already set up: the migration is applied, the access rules are tested (see below), and two demo accounts exist, **jamie@pactpal.test** and **alex@pactpal.test**. They share one password, kept in Nihal's `.env.local` as `DEMO_PASSWORD` and never committed; ask Nihal for it, and share it privately, not in the repo or a public channel. To point a copy of the app at it, put the project URL and **publishable key** (Supabase → Project Settings → API Keys) in `.env.local`, using `.env.example` as the template. Never use the secret or `service_role` key: anything starting with `NEXT_PUBLIC_` is sent to the browser.
 
 To set up a fresh project instead:
 
 1. Create a free Supabase project (no billing needed).
 2. In **SQL Editor**, run `supabase/migrations/0001_create_pact.sql`. It creates the tables, the access grants, the row-level security rules and the `create_pact` function.
-3. In **Authentication → Users → Add user**, create `jamie@pactpal.test` and `alex@pactpal.test` with "Auto confirm user" ticked.
+3. In **Authentication → Users → Add user**, create `jamie@pactpal.test` and `alex@pactpal.test` with "Auto confirm user" ticked. (Supabase's normal sign-up rejects `.test` addresses, which is why our team project's two accounts were created directly in its user table, already confirmed.)
 4. In **SQL Editor**, run `supabase/seed.sql`. It gives both users the Figma profiles and makes them partners.
 5. Fill in `.env.local` as above, run `npm run dev`, open `/pacts/new`, and sign in as Jamie.
 
@@ -145,7 +145,7 @@ These were decided while building, without the team's input. Each needs a yes, o
 
 ### Not yet tested
 
-1. ⚠️ **The app has not yet been clicked through while signed in to Supabase.** The database side is tested (the migration is applied and 18 access checks pass, see [Who can see and change what](#who-can-see-and-change-what)), and demo mode was tested in a browser end to end. Still to do: sign in as Jamie on the real project and send one Pact for each partner option.
+1. ✅ **Tested end to end on the live Supabase project** (Dec 10, 2026). In a real browser: signed out, the screen asks you to sign in; a wrong password shows "That email and password don't match"; Jamie signs in and lands back on the form with Alex and the Profile times filled in; one Pact of each kind (current partner with milestones and a break, find a new partner, invite a friend in person) saves with the right status. Through the API: Alex sees only the Pact that names Alex as partner, plus its milestones, and can't edit it; signed-out requests are refused. Those three test Pacts are still in the database as sample data.
 
 ### Stack and submission
 
