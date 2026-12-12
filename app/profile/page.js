@@ -1,5 +1,13 @@
-import PlaceholderScreen from '@/components/ui/PlaceholderScreen';
+import { Suspense } from 'react';
+import ProfileScreen, { ProfileShell } from '@/components/profile/ProfileScreen';
+import '../dashboard.css';
+
+export const metadata = { title: 'Profile · PactPal' };
 
 export default function ProfilePage() {
-  return <PlaceholderScreen title="Profile" tab="profile" owner="Nihal" />;
+  return (
+    <Suspense fallback={<ProfileShell loading />}>
+      <ProfileScreen />
+    </Suspense>
+  );
 }

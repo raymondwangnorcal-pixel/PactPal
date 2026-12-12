@@ -16,16 +16,18 @@ export const TABS = [
  * Shared tab bar. `onNavigate(href, event)` runs before a tab opens; a screen
  * with unsaved work can call event.preventDefault() and ask first.
  */
-export default function BottomNav({ active, onNavigate, iconSources }) {
+export default function BottomNav({ active, onNavigate = undefined, iconSources = null, iconFolder = null, demo = false }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
       <ul>
         {TABS.map(({ key, href, label, Icon }) => {
           const isActive = key === active;
+          const destination = demo ? `${href}?demo=1` : href;
+          const icon = iconSources?.[key] ?? (iconFolder ? `${iconFolder}/${key}.svg` : null);
           return (
             <li key={key}>
               <Link
-                href={href}
+                href={destination}
                 className={isActive ? 'tab is-active' : 'tab'}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={(event) => {
@@ -34,11 +36,11 @@ export default function BottomNav({ active, onNavigate, iconSources }) {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                     return;
                   }
-                  onNavigate?.(href, event);
+                  onNavigate?.(destination, event);
                 }}
               >
-                {iconSources?.[key]
-                  ? <Image src={iconSources[key]} alt="" width={22} height={22} unoptimized />
+                {icon
+                  ? <Image src={icon} alt="" width={22} height={22} unoptimized />
                   : <Icon />}
                 <span>{label}</span>
               </Link>

@@ -6,7 +6,7 @@
 
 import { MinusIcon, PlusIcon } from './icons';
 
-export function Card({ title, aside, children, className = '', titleId }) {
+export function Card({ title, aside = null, children, className = '', titleId }) {
   return (
     <section className={`card ${className}`} aria-labelledby={titleId}>
       {(title || aside) && (
@@ -33,7 +33,10 @@ export function FieldError({ id, message }) {
  * A labelled group of pick-one options.
  * variant: 'chips' (wrapping pills) or 'segmented' (equal-width buttons).
  */
-export function RadioGroup({ legend, name, options, value, onChange, variant = 'segmented', error, errorId, groupId, columns }) {
+export function RadioGroup({
+  legend, name, options, value, onChange, variant = 'segmented',
+  error = null, errorId = undefined, groupId = undefined, columns = undefined,
+}) {
   return (
     <fieldset
       className="field"
@@ -145,7 +148,7 @@ export function PressureSlider({ options, value, onChange, labelId }) {
         value={index}
         aria-labelledby={labelId}
         aria-valuetext={`${current.label}: ${current.detail}`}
-        style={{ '--fill': `${percent}%` }}
+        style={/** @type {import('react').CSSProperties & {'--fill': string}} */ ({ '--fill': `${percent}%` })}
         onChange={(event) => onChange(options[Number(event.target.value)].value)}
       />
       <p className="helper">{current.detail}</p>

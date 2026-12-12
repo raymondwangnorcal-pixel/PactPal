@@ -1,5 +1,13 @@
-import PlaceholderScreen from '@/components/ui/PlaceholderScreen';
+import { Suspense } from 'react';
+import HomeScreen, { HomeShell } from '@/components/home/HomeScreen';
+import './dashboard.css';
+
+export const metadata = { title: 'Home · PactPal' };
 
 export default function HomePage() {
-  return <PlaceholderScreen title="Home" tab="home" owner="Congge" />;
+  return (
+    <Suspense fallback={<HomeShell loading />}>
+      <HomeScreen />
+    </Suspense>
+  );
 }

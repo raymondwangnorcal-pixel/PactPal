@@ -3,7 +3,7 @@
 Accountability app that pairs students with a partner working toward the same goal.
 COMS W4170 (Fall 2026), Team 17: Raymond Wang, Waseem Ghanem, Congge Xu, Nihal Jain.
 
-**Status:** *Create a Pact* (`/pacts/new`), *Chat* (`/chat`) and *Check-in* (`/check-in`) are implemented on Supabase. Home and Profile are placeholders.
+**Status:** Home (`/`), Create a Pact (`/pacts/new`), Chat (`/chat`), Check-in (`/check-in`), and Profile (`/profile`) are implemented with Supabase and demo modes.
 
 | | |
 | --- | --- |
@@ -50,6 +50,17 @@ Add `?demo=1` to force demo mode when Supabase is configured. Query parameters s
 | `demo-partner=none` | User has no current partner |
 | `demo-chat=empty` | Hide sample Chat messages. Messages saved in this browser still appear. |
 | `demo-pact=none` | Hide the sample session card when no upcoming pact has been saved in this browser. |
+| `demo-home=empty` | Show Home with no active pact. |
+| `demo-home=due` | Show Home after a session when check-in is due. |
+| `demo-home=no-link` | Show a virtual session without a meeting link. |
+
+### Home and Profile
+
+- Open [Home](http://localhost:3000/?demo=1), [empty Home](http://localhost:3000/?demo=1&demo-home=empty), [check-in due](http://localhost:3000/?demo=1&demo-home=due), or [no link](http://localhost:3000/?demo=1&demo-home=no-link). The demo uses the sample session in the Figma frames.
+- In Supabase mode, Home reads active pacts, scheduled sessions, milestones and submitted check-ins. If session records are unavailable, it can still show the next planned window from the pact. A check-in that needs attention stays visible until submitted or until the next session starts. Home displays planned and submitted tasks. Task editing takes place in Check-in.
+- Home offers Join for the current partner's virtual session shortly before the start or while it is live. It looks for a recognized conferencing URL in the pair's recent Chat history when they have a single active pact together. The schema has no explicit session-to-link relationship.
+- Open [Profile](http://localhost:3000/profile?demo=1) and change a preference. Save, then reload to confirm it persisted. Use [the save failure demo](http://localhost:3000/profile?demo=1&demo-fail=save) to keep the draft and retry. Select another tab with unsaved changes to test Save changes, Discard changes, and Keep editing.
+- Supabase mode stores Profile settings in the signed-in user's existing profile row. The partner type is a preference. Automatic matching and scheduled reminders remain outside these screens.
 
 ### Chat
 
@@ -73,13 +84,12 @@ Check-in (`/check-in`) adds, in demo mode:
 
 Supabase (Postgres, Auth, row-level security).
 
-1. In a fresh local or test Supabase project, apply `supabase/migrations/0001_create_pact.sql`, followed by `supabase/migrations/20261212005251_chat_messages.sql`. If the base schema already exists, apply only the Chat migration.
+1. In a fresh local or test Supabase project, apply the migrations in filename order. The `0002_check_in.sql` migration creates the sessions and check-ins used by Home and Check-in. The `20261212012515_profile_partner_preference.sql` migration defaults existing profiles to **New partner** and uses the existing profile permissions. Apply only migrations missing from an existing test project.
 2. Create `jamie@pactpal.test` and `alex@pactpal.test` under Authentication → Users (auto-confirm).
 3. Run `supabase/seed.sql` to add their profiles and partnership.
-4. Run `supabase/migrations/0002_check_in.sql` (sessions and check-ins).
-5. Run `supabase/seed_check_in.sql` to add an active Pact for Jamie and Alex with a session on every scheduled day from Dec 7, 2026 to Jan 3, 2027.
+4. Optionally run `supabase/seed_check_in.sql` to add an active Pact for Jamie and Alex with a session on every scheduled day from Dec 7, 2026 to Jan 3, 2027.
 
-The team project already has the Create a Pact schema and accounts. Apply the Chat migration to the shared project once the team approves the database change. Demo account credentials are shared privately.
+The team project already has the Create a Pact schema and accounts. Apply missing migrations to the shared project after the team approves the database changes. Demo account credentials are shared privately.
 
 ### Access control
 
@@ -95,22 +105,26 @@ Signed-out requests have no access. Signed-in users:
 | `check_ins` | select, insert, delete | Check-ins on visible Pacts' sessions; insert and delete own only |
 | `chat_messages` | select, insert | Participants in a partnership can read its messages. The sender must be the signed-in user and have a partnership to the recipient. |
 
+Profile writes use the existing owner-only update policy. The existing profile read policy also gives a current partner access to that row. Prospective matching and profile visibility controls are outside the scope of this checkpoint.
+
 Pacts are created through `create_pact(p jsonb)`, a `SECURITY INVOKER` function that validates the payload and inserts the Pact, milestones and breaks in one transaction. There is no update or delete access yet.
 
 Check-ins are plain inserts: one per person per session, enforced by a unique constraint. "Undo and edit" deletes the user's own row.
 
 ## Deployment
 
-After the team approves hosting, import the feature branch into Vercel for a preview. Use the approved Supabase environment with the Chat migration and the two public environment variables. Check the preview link and sign-in flow from an account with teaching-staff access before submitting the link.
+After the team approves hosting, create a Vercel preview from the approved branch. Use the approved Supabase environment with the migrations and the two public environment variables. Check the preview link and sign-in flow from an account with teaching-staff access before submitting the link.
 
 ## Project structure
 
 ```
-app/                  Routes (pacts/new, chat, login, placeholders) and styles
+app/                  Home, New Pact, Chat, Check-in, Profile, and sign-in routes
 components/
   chat/               Chat history, pact summary and composer
   create-pact/        Create a Pact screen, form and sections
   check-in/           Check-in screen and form
+  home/               Dashboard, session states and notifications
+  profile/            Preference editor and navigation guard
   ui/                 Shared components (nav, controls, dialog, toast, icons)
 lib/
   chat/               Message validation, pact scheduling and sample data
@@ -130,6 +144,7 @@ tests/                Unit tests (node:test)
 - Check-in was walked through in a browser in demo mode: loading, load failure, nothing due, partner waiting, validation, add/remove task, photo, submitting, submit failure and retry, submitted, undo, planned break, and the discard dialog.
 - The Check-in access rules were verified on the live database as Jamie (in a transaction that was rolled back): she can read the session and Alex's check-in, check in once, and undo her own; she cannot check in twice, check in as Alex, delete Alex's check-in or create sessions. An unrelated user and a signed-out client were checked on a local Postgres copy.
 - The Supabase Check-in code is covered by unit tests against a stand-in client. It has **not yet been run signed-in in a browser against the live project**; do that on the Vercel preview.
+- Home and Profile tests cover dashboard state, meeting link parsing, preferences, validation, failures and reload persistence. The browser flow was checked with demo data and an isolated Supabase project. Home's Check-in shortcut was tested against the implementation from PR #2.
 
 ## Tools and acknowledgments
 
@@ -144,6 +159,8 @@ tests/                Unit tests (node:test)
 _Draft, to be reviewed by the team before submission._
 
 For Chat, we used OpenAI Codex to inspect the existing code and Figma frame, implement the screen and database policies, and draft and run automated checks. Codex exercised the flow with two accounts on a local Supabase stack. Before submission, we will manually compare the preview to Figma, repeat send, reload and retry with both test accounts, and review the migration before applying it to any shared environment. [Record the human reviewer, findings and corrections here.]
+
+For Home and Profile, we used OpenAI Codex to read all eight Figma frames, implement the screens against the existing app and Supabase schema, and run tests and browser screenshot comparisons. Codex tested session states, Profile save and retry, and persistence on a disposable Supabase project. Before submission, a team member will repeat those flows, compare the screens to Figma on a phone-sized viewport, and review the Profile migration. [Record the reviewer, findings and corrections here.]
 
 ## Assumptions - Validate
 
