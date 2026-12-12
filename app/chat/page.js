@@ -1,5 +1,13 @@
-import PlaceholderScreen from '@/components/ui/PlaceholderScreen';
+import { Suspense } from 'react';
+import ChatScreen, { ChatShell } from '@/components/chat/ChatScreen';
+import './chat.css';
+
+export const metadata = { title: 'Chat · PactPal' };
 
 export default function ChatPage() {
-  return <PlaceholderScreen title="Chat" tab="chat" owner="Waseem" />;
+  return (
+    <Suspense fallback={<ChatShell loading />}>
+      <ChatScreen />
+    </Suspense>
+  );
 }

@@ -144,7 +144,7 @@ export default function CreatePactScreen() {
           />
         )}
 
-        {sent && <SentConfirmation sent={sent} onStartOver={startOver} />}
+        {sent && <SentConfirmation sent={sent} onStartOver={startOver} forceDemo={searchParams.get('demo') === '1'} />}
       </main>
 
       <BottomNav active="new-pact" onNavigate={(href, event) => requestLeave(href, event)} />
@@ -182,7 +182,7 @@ function LoadingSkeleton() {
   );
 }
 
-function SentConfirmation({ sent, onStartOver }) {
+function SentConfirmation({ sent, onStartOver, forceDemo }) {
   const first = sent.partnerName?.split(' ')[0];
   let title;
   let body;
@@ -206,7 +206,7 @@ function SentConfirmation({ sent, onStartOver }) {
       <p className="helper">{body}</p>
       <Link className="button button-primary button-block" href="/">Go to Home</Link>
       {sent.partnerMode === 'current' && (
-        <Link className="button button-outline button-block" href="/chat">Message {first}</Link>
+        <Link className="button button-outline button-block" href={forceDemo ? '/chat?demo=1' : '/chat'}>Message {first}</Link>
       )}
       <button type="button" className="button button-quiet" onClick={onStartOver}>Create another Pact</button>
     </div>
