@@ -61,3 +61,18 @@ export const LinkIcon = (p) => (
     <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </Icon>
 );
+export const CameraIcon = (p) => (
+  <Icon size={16} {...p}>
+    <path d="M4 8.5h3l1.5-2.5h7L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" />
+    <circle cx="12" cy="13.5" r="3.2" />
+  </Icon>
+);
+export const ClockIcon = (p) => (
+  <Icon size={18} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Icon>
+);
+export const CalendarIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+  </Icon>
+);

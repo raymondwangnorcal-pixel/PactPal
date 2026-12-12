@@ -1,5 +1,13 @@
-import PlaceholderScreen from '@/components/ui/PlaceholderScreen';
+import { Suspense } from 'react';
+import CheckInScreen from '@/components/check-in/CheckInScreen';
+
+export const metadata = { title: 'Check in · PactPal' };
 
 export default function CheckInPage() {
-  return <PlaceholderScreen title="Check in" tab="check-in" owner="Raymond" />;
+  // useSearchParams (demo options) needs a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={null}>
+      <CheckInScreen />
+    </Suspense>
+  );
 }
