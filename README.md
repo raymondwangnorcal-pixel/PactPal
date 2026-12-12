@@ -3,7 +3,7 @@
 Accountability app that pairs students with a partner working toward the same goal.
 COMS W4170 (Fall 2026), Team 17: Raymond Wang, Waseem Ghanem, Congge Xu, Nihal Jain.
 
-**Status:** *Create a Pact* (`/pacts/new`) is implemented. Home, Chat, Check-in and Profile are placeholders.
+**Status:** *Create a Pact* (`/pacts/new`) is implemented on Supabase. *Check-in* (`/check-in`) is implemented on demo data only (no database yet). Home, Chat and Profile are placeholders.
 
 | | |
 | --- | --- |
@@ -49,6 +49,16 @@ Add `?demo=1` to force demo mode when Supabase is configured. Query parameters s
 | `demo-fail=save-always` | Every send fails |
 | `demo-partner=none` | User has no current partner |
 
+Check-in (`/check-in`) always runs in demo mode until its tables exist, and adds:
+
+| Parameter | Effect |
+| --- | --- |
+| `demo-session=none` | No session is due (empty state) |
+| `demo-partner=waiting` | Partner hasn't checked in yet |
+| `demo-reset=1` | Forget the saved check-in and show the form again |
+
+`demo-slow`, `demo-fail=load`, `demo-fail=save` and `demo-fail=save-always` work on Check-in too.
+
 ## Database
 
 Supabase (Postgres, Auth, row-level security).
@@ -72,6 +82,8 @@ Signed-out requests have no access. Signed-in users:
 
 Pacts are created through `create_pact(p jsonb)`, a `SECURITY INVOKER` function that validates the payload and inserts the Pact, milestones and breaks in one transaction. There is no update or delete access yet.
 
+`supabase/drafts/0002_check_in.sql` is a draft for the Check-in tables (`sessions`, `check_ins`). It has **not** been run on the team project and the app does not use it yet; see "Check-in" under Assumptions.
+
 ## Deployment
 
 Import the repository into Vercel, set the two environment variables, and deploy.
@@ -82,18 +94,22 @@ Import the repository into Vercel, set the two environment variables, and deploy
 app/                  Routes (pacts/new, login, placeholders) and global styles
 components/
   create-pact/        Create a Pact screen, form and sections
+  check-in/           Check-in screen and form
   ui/                 Shared components (nav, controls, dialog, toast, icons)
 lib/
   pact/               Form state, validation and date/time helpers
+  checkin/            Check-in form state and validation
   api/                Data access: Supabase and demo backends
   supabase/           Browser client
-supabase/             Migration and seed data
+supabase/             Migration, seed data and drafts (not yet run)
 tests/                Unit tests (node:test)
 ```
 
 ## Testing
 
-- `npm test`: unit tests for form state, validation, dates and the demo backend.
+- `npm test`: unit tests for form state, validation, dates and the demo backend (Create a Pact and Check-in).
+- Check-in was walked through in a browser in demo mode: loading, load failure, nothing due, partner waiting, validation, add/remove task, photo, submitting, submit failure and retry, submitted, undo, planned break, and the discard dialog.
+- The draft Check-in migration was run on a local Postgres with stand-in `auth` roles: both partners can read, an unrelated user and a signed-out client cannot, and nobody can check in as someone else.
 - Access-control rules were verified against the live database for the creator, the partner, an unrelated user and a signed-out client.
 - The full flow was verified in a browser against Supabase for all three partner options.
 
@@ -147,3 +163,18 @@ Decisions made during implementation that need team confirmation. ⚠️ = affec
 - The start date uses the native browser date picker rather than the custom Figma field.
 - Character limits: name 40, goal 30, milestone 80, location 120, contact 120.
 - Some helper text is not in Figma (name hint and counter, check-in and pressure descriptions, break and matching notes).
+
+**Check-in** (built on demo data; needs team confirmation)
+- ⚠️ Check-in uses demo data even when Supabase is configured (`getCheckInApi` in `lib/api/index.js`). A check-in is saved in the browser's `localStorage`, so the partner does not actually receive it.
+- ⚠️ Draft `sessions` table: one row per scheduled session, with `planned_tasks`. How sessions get created is still undecided.
+- ⚠️ One check-in per person per session; "Undo and edit" deletes it so a new one can be sent.
+- ⚠️ "Mark a planned break" asks for confirmation, then records the session as a planned break for the partner to see. Figma has only the link, no frame for what it does.
+- No attendance option is preselected (Figma shows "Yes" selected); the user must choose, and "Choose whether you attended." appears if they don't.
+- Tasks arrive with the session; two are already ticked in the demo to match Figma. Tasks the user adds can be removed (with Undo); planned tasks can't. Up to 8 tasks, 80 characters each.
+- The note is optional, up to 280 characters, with a counter. Its placeholder changes with the attendance answer.
+- The photo is previewed locally and only its file name is saved; there is no upload. Images only, up to 5 MB.
+- After submitting, the screen shows a confirmation with a summary instead of routing elsewhere.
+- States not in Figma: loading, load failed, nothing due, partner hasn't checked in, validation, submitting, submit failed, submitted, planned-break dialog, discard dialog.
+- The session time reads "6–8 PM" (shared time formatter); Figma shows "6:00–8:00 PM".
+- In demo mode the session is always dated today.
+
