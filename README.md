@@ -3,13 +3,13 @@
 Accountability app that pairs students with a partner working toward the same goal.
 COMS W4170 (Fall 2026), Team 17: Raymond Wang, Waseem Ghanem, Congge Xu, Nihal Jain.
 
-**Status:** *Create a Pact* (`/pacts/new`) is implemented. Home, Chat, Check-in and Profile are placeholders.
+**Status:** *Create a Pact* (`/pacts/new`) and *Chat* (`/chat`) are implemented. Home, Check-in and Profile are placeholders.
 
 | | |
 | --- | --- |
 | Live preview | _TBD (Vercel)_ |
 | Repository | https://github.com/raymondwangnorcal-pixel/PactPal |
-| Figma | _TBD_ |
+| Figma | [PactPal](https://www.figma.com/design/J9ZISQUV8ab6RLlWO7CZv2/PactPal?node-id=0-1) · [Chat](https://www.figma.com/design/J9ZISQUV8ab6RLlWO7CZv2/PactPal?node-id=1-201) |
 
 ## Getting started
 
@@ -48,16 +48,26 @@ Add `?demo=1` to force demo mode when Supabase is configured. Query parameters s
 | `demo-fail=save` | First send fails, retry succeeds |
 | `demo-fail=save-always` | Every send fails |
 | `demo-partner=none` | User has no current partner |
+| `demo-chat=empty` | Hide sample Chat messages. Messages saved in this browser still appear. |
+| `demo-pact=none` | Hide the sample session card when no upcoming pact has been saved in this browser. |
+
+### Chat
+
+- Open [the local Chat demo](http://localhost:3000/chat?demo=1) to see the Figma conversation and try sending a message. The Demo mode label identifies the sample partner, presence and confirmation. Demo drafts are sent to this browser's storage and are available after reload.
+- Open [the loading and retry demo](http://localhost:3000/chat?demo=1&demo-slow=1&demo-fail=save) to try the sending indicator, a failed send and a successful retry. Try [the load error](http://localhost:3000/chat?demo=1&demo-fail=load) or open [the empty state](http://localhost:3000/chat?demo=1&demo-chat=empty&demo-pact=none) in a fresh browser profile.
+- For Supabase, configure the public URL and publishable key, follow Database setup, and open `/chat` without demo parameters. Sign in as Jamie in one browser profile and Alex in another. Send a message, select **Refresh** as the recipient, and reload both windows to confirm persistence. For an empty account, Chat shows the no-partner state.
+- Chat opens the most recent partnership, matching Create a Pact. It derives the next available time from an active or pending pact's weekly windows and planned breaks, using the browser's local calendar because pact times have no stored time zone. Pending and Planned describe the pact schedule. The database tracks neither individual session confirmation nor online presence.
+- Chat fetches incoming messages when opened, reloaded or refreshed. This keeps the checkpoint independent of a Realtime publication and persistent connection. The plus button adds an HTTP(S) meeting URL to the text draft.
 
 ## Database
 
 Supabase (Postgres, Auth, row-level security).
 
-1. Run `supabase/migrations/0001_create_pact.sql` in the SQL Editor.
+1. In a fresh local or test Supabase project, apply `supabase/migrations/0001_create_pact.sql`, followed by `supabase/migrations/20261212005251_chat_messages.sql`. If the base schema already exists, apply only the Chat migration.
 2. Create `jamie@pactpal.test` and `alex@pactpal.test` under Authentication → Users (auto-confirm).
 3. Run `supabase/seed.sql` to add their profiles and partnership.
 
-The team project is already migrated and seeded. Demo account credentials are shared privately and are not stored in this repository.
+The team project already has the Create a Pact schema and accounts. Apply the Chat migration to the shared project once the team approves the database change. Demo account credentials are shared privately.
 
 ### Access control
 
@@ -69,33 +79,36 @@ Signed-out requests have no access. Signed-in users:
 | `partnerships` | select | Rows involving the user |
 | `pacts` | select, insert | Pacts the user created or is the partner on |
 | `pact_milestones`, `pact_breaks` | select, insert | Visible Pacts; insert by creator only |
+| `chat_messages` | select, insert | Participants in a partnership can read its messages. The sender must be the signed-in user and have a partnership to the recipient. |
 
 Pacts are created through `create_pact(p jsonb)`, a `SECURITY INVOKER` function that validates the payload and inserts the Pact, milestones and breaks in one transaction. There is no update or delete access yet.
 
 ## Deployment
 
-Import the repository into Vercel, set the two environment variables, and deploy.
+After the team approves hosting, import the feature branch into Vercel for a preview. Use the approved Supabase environment with the Chat migration and the two public environment variables. Check the preview link and sign-in flow from an account with teaching-staff access before submitting the link.
 
 ## Project structure
 
 ```
-app/                  Routes (pacts/new, login, placeholders) and global styles
+app/                  Routes (pacts/new, chat, login, placeholders) and styles
 components/
+  chat/               Chat history, pact summary and composer
   create-pact/        Create a Pact screen, form and sections
   ui/                 Shared components (nav, controls, dialog, toast, icons)
 lib/
+  chat/               Message validation, pact scheduling and sample data
   pact/               Form state, validation and date/time helpers
   api/                Data access: Supabase and demo backends
   supabase/           Browser client
-supabase/             Migration and seed data
+supabase/             Migrations and seed data
 tests/                Unit tests (node:test)
 ```
 
 ## Testing
 
-- `npm test`: unit tests for form state, validation, dates and the demo backend.
-- Access-control rules were verified against the live database for the creator, the partner, an unrelated user and a signed-out client.
-- The full flow was verified in a browser against Supabase for all three partner options.
+- Run `npm test` and `npm run build`. The Chat tests cover validation, retry, demo persistence, empty and failure states, and pact scheduling.
+- The Create a Pact flow was previously verified against the shared Supabase project for all three partner options.
+- Chat was verified in Chromium against an isolated local Supabase stack. The checks covered two-account messaging, reload persistence, a retry after a lost response, and access restrictions for unrelated and signed-out users. The demo was also checked at mobile and desktop widths using keyboard navigation and axe.
 
 ## Tools and acknowledgments
 
@@ -103,13 +116,15 @@ tests/                Unit tests (node:test)
 - [Supabase](https://supabase.com): [`@supabase/supabase-js`](https://github.com/supabase/supabase-js), [`@supabase/ssr`](https://github.com/supabase/ssr) (MIT)
 - [Vercel](https://vercel.com) for hosting
 - [Inter](https://rsms.me/inter/) via Google Fonts (SIL OFL)
-- Icons are original SVGs matching the Figma designs.
+- Shared icons are original SVGs. Chat uses the navigation and plus icons exported from Figma.
 
 ## AI use
 
 _Draft, to be reviewed by the team before submission._
 
 Claude Code (Anthropic) generated the initial Create a Pact implementation, database schema, tests and this README from our checkpoint documents, Figma mockups and annotations. Decisions it made without team input are listed below. The team [reviewed / changed / rejected: fill in] and tested [fill in].
+
+For Chat, we used OpenAI Codex to inspect the existing code and Figma frame, implement the screen and database policies, and draft and run automated checks. Codex exercised the flow with two accounts on a local Supabase stack. Before submission, we will manually compare the preview to Figma, repeat send, reload and retry with both test accounts, and review the migration before applying it to any shared environment. [Record the human reviewer, findings and corrections here.]
 
 ## Assumptions - Validate
 

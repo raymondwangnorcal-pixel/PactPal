@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { CalendarPlusIcon, ChatIcon, CheckCircleIcon, HomeIcon, UserCircleIcon } from './icons';
 
 export const TABS = [
@@ -15,7 +16,7 @@ export const TABS = [
  * Shared tab bar. `onNavigate(href, event)` runs before a tab opens; a screen
  * with unsaved work can call event.preventDefault() and ask first.
  */
-export default function BottomNav({ active, onNavigate }) {
+export default function BottomNav({ active, onNavigate, iconSources }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
       <ul>
@@ -36,7 +37,9 @@ export default function BottomNav({ active, onNavigate }) {
                   onNavigate?.(href, event);
                 }}
               >
-                <Icon />
+                {iconSources?.[key]
+                  ? <Image src={iconSources[key]} alt="" width={22} height={22} unoptimized />
+                  : <Icon />}
                 <span>{label}</span>
               </Link>
             </li>
