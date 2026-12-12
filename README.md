@@ -126,12 +126,6 @@ tests/                Unit tests (node:test)
 - [Inter](https://rsms.me/inter/) via Google Fonts (SIL OFL)
 - Icons are original SVGs matching the Figma designs.
 
-## AI use
-
-_Draft, to be reviewed by the team before submission._
-
-Claude Code (Anthropic) generated the initial Create a Pact implementation, database schema, tests and this README from our checkpoint documents, Figma mockups and annotations. Decisions it made without team input are listed below. The team [reviewed / changed / rejected: fill in] and tested [fill in].
-
 ## Assumptions - Validate
 
 Decisions made during implementation that need team confirmation. ⚠️ = affects other screens or the submission.
