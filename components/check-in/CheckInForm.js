@@ -138,6 +138,7 @@ const CheckInForm = forwardRef(function CheckInForm({ api, context, onDirtyChang
           dispatch={dispatch}
           placeholder={(NOTE_PLACEHOLDER[state.attendance] ?? NOTE_PLACEHOLDER.yes)(first)}
           partnerFirst={first}
+          photosEnabled={api.mode === 'demo'}
         />
       </fieldset>
 
@@ -282,7 +283,7 @@ function TasksCard({ tasks, milestone, dispatch, onRemove }) {
   );
 }
 
-function NoteCard({ state, dispatch, placeholder, partnerFirst }) {
+function NoteCard({ state, dispatch, placeholder, partnerFirst, photosEnabled }) {
   const fileRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [photoError, setPhotoError] = useState(null);
@@ -338,6 +339,11 @@ function NoteCard({ state, dispatch, placeholder, partnerFirst }) {
             <CloseIcon />
           </button>
         </div>
+      ) : !photosEnabled ? (
+        // No file storage on the live backend yet, so don't accept a photo we would drop.
+        <button type="button" className="add-button" disabled aria-describedby="photo-note">
+          <CameraIcon /> Add photo
+        </button>
       ) : (
         <label className="add-button photo-button">
           <input
@@ -353,7 +359,11 @@ function NoteCard({ state, dispatch, placeholder, partnerFirst }) {
       )}
       <FieldError id="photo-error" message={photoError} />
 
-      <p className="helper">{partnerFirst} will see your attendance, tasks, note and photo.</p>
+      <p className="helper" id="photo-note">
+        {photosEnabled
+          ? `${partnerFirst} will see your attendance, tasks, note and photo.`
+          : `Photos aren't available yet. ${partnerFirst} will see your attendance, tasks and note.`}
+      </p>
     </Card>
   );
 }

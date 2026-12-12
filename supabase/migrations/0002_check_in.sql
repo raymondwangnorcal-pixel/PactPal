@@ -1,8 +1,7 @@
--- DRAFT: Check-in tables. NOT run on the team project yet.
--- The Check-in screen works without this (demo data in the browser). Run it
--- after the team agrees on the SHARED `sessions` table below, then move this
--- file to supabase/migrations/. Requires 0001_create_pact.sql.
+-- PactPal schema for Check-in: sessions and check-ins.
+-- Requires 0001_create_pact.sql. Only adds new types and tables.
 -- Run in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Then run supabase/seed_check_in.sql for the demo Pact and its sessions.
 
 -- ---------------------------------------------------------------- types
 create type attendance   as enum ('yes', 'partly', 'no');

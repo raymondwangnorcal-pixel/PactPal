@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getCheckInApi } from '@/lib/api';
+import { getApi } from '@/lib/api';
 import { describeCheckIn, formatClock } from '@/lib/checkin/form';
 import { formatShortDate, todayString } from '@/lib/pact/dates';
 import BottomNav from '@/components/ui/BottomNav';
@@ -18,10 +18,10 @@ import CheckInForm from './CheckInForm';
 export default function CheckInScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const api = useMemo(() => getCheckInApi(searchParams), [searchParams]);
+  const api = useMemo(() => getApi(searchParams), [searchParams]);
   const [today] = useState(() => todayString());
 
-  const [load, setLoad] = useState({ status: 'loading' }); // loading | ready | error
+  const [load, setLoad] = useState({ status: 'loading' }); // loading | ready | error | auth
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [submitted, setSubmitted] = useState(null); // the saved check-in
   const [formKey, setFormKey] = useState(0);
@@ -42,7 +42,10 @@ export default function CheckInScreen() {
       })
       .catch((error) => {
         if (cancelled) return;
-        setLoad({ status: 'error', message: error.userMessage ?? "Couldn't load your check-in." });
+        setLoad({
+          status: error.kind === 'auth' ? 'auth' : 'error',
+          message: error.userMessage ?? "Couldn't load your check-in.",
+        });
       });
     return () => {
       cancelled = true;
@@ -114,7 +117,7 @@ export default function CheckInScreen() {
           <h1 className="screen-title" ref={headingRef} tabIndex={-1}>
             {submitted ? 'Checked in' : 'Check in'}
           </h1>
-          {context && (
+          {context?.pact && (
             <p className="screen-subtitle">
               {context.pact.name} • Week {context.pact.week} of {context.pact.lengthWeeks}
             </p>
@@ -140,7 +143,24 @@ export default function CheckInScreen() {
           </div>
         )}
 
-        {context && !session && (
+        {load.status === 'auth' && (
+          <div className="card state-card">
+            <h2 className="card-title">Sign in to check in</h2>
+            <p className="helper">Your check-in is shared with your partner, so we need to know who you are.</p>
+            <Link className="button button-primary" href="/login?next=/check-in">Sign in</Link>
+          </div>
+        )}
+
+        {context && !context.pact && (
+          <div className="card state-card state-neutral">
+            <CalendarIcon size={32} />
+            <h2 className="card-title">No active Pact yet</h2>
+            <p className="helper">Check-ins start once you and a partner have a Pact under way.</p>
+            <Link className="button button-primary" href="/pacts/new">Create a Pact</Link>
+          </div>
+        )}
+
+        {context?.pact && !session && (
           <div className="card state-card state-neutral">
             <CalendarIcon size={32} />
             <h2 className="card-title">Nothing to check in for yet</h2>
@@ -157,6 +177,7 @@ export default function CheckInScreen() {
         {session && (
           <SessionCard
             session={session}
+            isToday={session.date === today}
             partner={context.partner}
             partnerCheckIn={context.partnerCheckIn}
             done={Boolean(submitted)}
@@ -222,13 +243,16 @@ export default function CheckInScreen() {
   );
 }
 
-function SessionCard({ session, partner, partnerCheckIn, done, isBreak }) {
+function SessionCard({ session, isToday, partner, partnerCheckIn, done, isBreak }) {
   const first = partner.displayName.split(' ')[0];
   const badge = isBreak ? 'Planned break' : done ? 'Checked in' : 'Due now';
+  let partnerText = `${first} hasn't checked in yet`;
+  if (partnerCheckIn?.kind === 'planned_break') partnerText = `${partner.displayName} marked a planned break`;
+  else if (partnerCheckIn) partnerText = `${partner.displayName} checked in at ${formatClock(partnerCheckIn.at)}`;
   return (
     <section className="card" aria-labelledby="session-title">
       <div className="card-header">
-        <h2 id="session-title" className="card-title">Today&apos;s session</h2>
+        <h2 id="session-title" className="card-title">{isToday ? "Today's session" : 'Latest session'}</h2>
         <span className={`badge${done ? ' badge-done' : ''}`}>{badge}</span>
       </div>
       <p className="helper">
@@ -236,11 +260,7 @@ function SessionCard({ session, partner, partnerCheckIn, done, isBreak }) {
       </p>
       <div className={`partner-status${partnerCheckIn ? ' is-in' : ''}`}>
         <span className="avatar" aria-hidden="true">{partner.displayName[0]}</span>
-        <span className="partner-status-text">
-          {partnerCheckIn
-            ? `${partner.displayName} checked in at ${formatClock(partnerCheckIn.at)}`
-            : `${first} hasn't checked in yet`}
-        </span>
+        <span className="partner-status-text">{partnerText}</span>
         {partnerCheckIn ? <CheckCircleIcon /> : <ClockIcon />}
       </div>
     </section>
