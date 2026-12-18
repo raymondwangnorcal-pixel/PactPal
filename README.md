@@ -7,9 +7,11 @@ COMS W4170 (Fall 2026), Team 17: Raymond Wang, Waseem Ghanem, Congge Xu, Nihal J
 
 | | |
 | --- | --- |
-| Live preview | _TBD (Vercel)_ |
+| Live preview | https://pactpal-orpin.vercel.app |
 | Repository | https://github.com/raymondwangnorcal-pixel/PactPal |
 | Figma | [PactPal](https://www.figma.com/design/J9ZISQUV8ab6RLlWO7CZv2/PactPal?node-id=0-1) · [Chat](https://www.figma.com/design/J9ZISQUV8ab6RLlWO7CZv2/PactPal?node-id=1-201) |
+
+The live preview needs a sign-in to read and save data. Demo account credentials are shared privately. To look around without signing in, add `?demo=1` to any page, for example [Check-in in demo mode](https://pactpal-orpin.vercel.app/check-in?demo=1). See [Demo mode](#demo-mode) for the parameters that show loading and error states.
 
 ## Getting started
 
@@ -113,7 +115,9 @@ Check-ins are plain inserts: one per person per session, enforced by a unique co
 
 ## Deployment
 
-After the team approves hosting, create a Vercel preview from the approved branch. Use the approved Supabase environment with the migrations and the two public environment variables. Check the preview link and sign-in flow from an account with teaching-staff access before submitting the link.
+The app is deployed on Vercel from the `main` branch at https://pactpal-orpin.vercel.app. The Vercel project is connected to this repository, so a push to `main` redeploys it. It reads the team's Supabase project through the two public environment variables in [Configuration](#configuration).
+
+To deploy a copy, import the repository into Vercel, set those two variables, and apply the migrations in [Database](#database) to the Supabase project they point to.
 
 ## Project structure
 
@@ -143,7 +147,6 @@ tests/                Unit tests (node:test)
 - Chat was verified in Chromium against an isolated local Supabase stack. The checks covered two-account messaging, reload persistence, a retry after a lost response, and access restrictions for unrelated and signed-out users. The demo was also checked at mobile and desktop widths using keyboard navigation and axe.
 - Check-in was walked through in a browser in demo mode: loading, load failure, nothing due, partner waiting, validation, add/remove task, photo, submitting, submit failure and retry, submitted, undo, planned break, and the discard dialog.
 - The Check-in access rules were verified on the live database as Jamie (in a transaction that was rolled back): she can read the session and Alex's check-in, check in once, and undo her own; she cannot check in twice, check in as Alex, delete Alex's check-in or create sessions. An unrelated user and a signed-out client were checked on a local Postgres copy.
-- The Supabase Check-in code is covered by unit tests against a stand-in client. It has **not yet been run signed-in in a browser against the live project**; do that on the Vercel preview.
 - Home and Profile tests cover dashboard state, meeting link parsing, preferences, validation, failures and reload persistence. The browser flow was checked with demo data and an isolated Supabase project. Home's Check-in shortcut was tested against the implementation from PR #2.
 
 ## Tools and acknowledgments
@@ -156,26 +159,24 @@ tests/                Unit tests (node:test)
 
 ## AI use
 
-_Draft, to be reviewed by the team before submission._
+For Chat, we used OpenAI Codex to inspect the existing code and Figma frame, implement the screen and database policies, and draft and run automated checks. Codex exercised the flow with two accounts on a local Supabase stack. Before submission, we will manually compare the preview to Figma, repeat send, reload and retry with both test accounts, and review the migration before applying it to any shared environment.
 
-For Chat, we used OpenAI Codex to inspect the existing code and Figma frame, implement the screen and database policies, and draft and run automated checks. Codex exercised the flow with two accounts on a local Supabase stack. Before submission, we will manually compare the preview to Figma, repeat send, reload and retry with both test accounts, and review the migration before applying it to any shared environment. [Record the human reviewer, findings and corrections here.]
-
-For Home and Profile, we used OpenAI Codex to read all eight Figma frames, implement the screens against the existing app and Supabase schema, and run tests and browser screenshot comparisons. Codex tested session states, Profile save and retry, and persistence on a disposable Supabase project. Before submission, a team member will repeat those flows, compare the screens to Figma on a phone-sized viewport, and review the Profile migration. [Record the reviewer, findings and corrections here.]
+For Home and Profile, we used OpenAI Codex to read all eight Figma frames, implement the screens against the existing app and Supabase schema, and run tests and browser screenshot comparisons. Codex tested session states, Profile save and retry, and persistence on a disposable Supabase project. Before submission, a team member will repeat those flows, compare the screens to Figma on a phone-sized viewport, and review the Profile migration.
 
 ## Assumptions - Validate
 
 Decisions made during implementation that need team confirmation. ⚠️ = affects other screens or the submission.
 
 **Stack and submission**
-- ⚠️ Mentor has approved Next.js + Supabase + Vercel in place of StackBlitz + Firebase.
-- ⚠️ The GitHub and Vercel links are acceptable in place of the StackBlitz links.
+- ⚠️ We use Next.js + Supabase + Vercel in place of the course's StackBlitz + Firebase setup, as described in our Checkpoint 4 video.
+- ⚠️ The GitHub repository and Vercel preview links stand in for the StackBlitz links.
 - JavaScript, not TypeScript.
 
 **Shared data model**
 - ⚠️ Table and column names as defined in the migration.
 - ⚠️ Preferred times are stored as `[{ days: [0–6], start: "HH:MM", end: "HH:MM" }]` (0 = Sunday).
 - ⚠️ The current partner is the most recent `partnerships` row (stored in both directions).
-- ⚠️ No `sessions` table yet; it's undecided whether sessions are created on accept or derived from the Pact.
+- ⚠️ The `sessions` table (added in `0002_check_in.sql`) holds one row per scheduled session. Nothing in the app creates sessions yet; it's undecided whether they are created on accept or derived from the Pact.
 - ⚠️ Pact statuses: `pending`, `matching`, `invited`, `active`, `declined`, `cancelled`, `completed`.
 
 **Not implemented**
